@@ -16,7 +16,7 @@ import com.example.blindassistcompanion.data.repository.BleRepositoryImpl
 import com.example.blindassistcompanion.data.repository.FamilyRepositoryImpl
 import com.example.blindassistcompanion.data.repository.DeviceRepositoryImpl
 import com.example.blindassistcompanion.data.repository.HotspotRepositoryImpl
-import com.example.blindassistcompanion.data.tts.AndroidTtsRepositoryImpl
+import com.example.blindassistcompanion.data.tts.PiTtsRepositoryImpl
 import com.example.blindassistcompanion.domain.repository.BleRepository
 import com.example.blindassistcompanion.domain.repository.FamilyRepository
 import com.example.blindassistcompanion.domain.repository.DeviceRepository
@@ -76,7 +76,7 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindTtsRepository(
-        impl: AndroidTtsRepositoryImpl
+        impl: PiTtsRepositoryImpl
     ): TtsRepository
 
     @Binds

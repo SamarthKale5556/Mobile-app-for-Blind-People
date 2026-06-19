@@ -10,8 +10,9 @@ import javax.inject.Inject
 
 class PiCameraClientImpl @Inject constructor() : PiCameraClient {
     
-    // MVP uses HTTP for Pi SoftAP IP
-    private val piCameraUrl = "http://192.168.4.1/api/v1/camera/snapshot"
+    // Replace this IP with the actual IP address of the Raspberry Pi on your phone's hotspot
+    // You can find this using an app like Fing, or by running `hostname -I` on the Pi.
+    private val piCameraUrl = "http://10.178.164.7:5000/api/v1/camera/snapshot"
 
     override suspend fun fetchLatestSnapshot(): Result<ByteArray> = withContext(Dispatchers.IO) {
         try {
