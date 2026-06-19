@@ -75,9 +75,9 @@ fun DashboardScreen(
                 QuickActionsGrid(
                     onNavigateToDeviceStatus = onNavigateToDeviceStatus,
                     onNavigateToSettings = onNavigateToSettings,
-                    onNavigateToAssistant = onNavigateToAssistant,
                     onNavigateToFaces = onNavigateToFaces,
                     onNavigateToSos = onNavigateToSos,
+                    onTriggerAiAssistant = { viewModel.triggerAiAssistantRemote() },
                     onDescribeSurroundings = { viewModel.describeSurroundings() },
                     onRunDemo = { viewModel.runDemo() }
                 )
@@ -281,7 +281,7 @@ fun TelemetryItem(icon: ImageVector, value: String, label: String) {
 fun QuickActionsGrid(
     onNavigateToDeviceStatus: () -> Unit,
     onNavigateToSettings: () -> Unit,
-    onNavigateToAssistant: () -> Unit,
+    onTriggerAiAssistant: () -> Unit,
     onNavigateToFaces: () -> Unit,
     onNavigateToSos: () -> Unit,
     onDescribeSurroundings: () -> Unit,
@@ -292,7 +292,7 @@ fun QuickActionsGrid(
         QuickActionData("Describe surroundings", "AI vision", Icons.Default.Visibility, Color(0xFF4DB6AC), onDescribeSurroundings),
         QuickActionData("Emergency SOS", "Alert contacts", Icons.Default.Warning, Color(0xFFE57373), onNavigateToSos),
         QuickActionData("Device status", "Pi diagnostics", Icons.Default.Memory, Color(0xFFFFB74D), onNavigateToDeviceStatus),
-        QuickActionData("AI assistant", "Ask anything", Icons.Default.SmartToy, Color(0xFF64B5F6), onNavigateToAssistant),
+        QuickActionData("AI assistant", "Ask anything", Icons.Default.SmartToy, Color(0xFF64B5F6), onTriggerAiAssistant),
         QuickActionData("Settings", "Preferences", Icons.Default.Settings, Color(0xFF90A4AE), onNavigateToSettings),
         QuickActionData("Run Demo", "Evaluator mode", Icons.Default.PlayArrow, Color(0xFFBA68C8), onRunDemo)
     )

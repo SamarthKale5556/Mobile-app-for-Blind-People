@@ -8,9 +8,32 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 
-class DeviceRepositoryImpl @Inject constructor() : DeviceRepository {
+import com.example.blindassistcompanion.domain.repository.PiCameraClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+class DeviceRepositoryImpl @Inject constructor(
+    private val piCameraClient: PiCameraClient
+) : DeviceRepository {
     private val _telemetry = MutableStateFlow<PiTelemetry?>(null)
     override val telemetry: StateFlow<PiTelemetry?> = _telemetry.asStateFlow()
+
+    init {
+        // Start polling Pi status every 2 seconds
+        CoroutineScope(Dispatchers.IO).launch {
+            while (true) {
+                val result = piCameraClient.fetchTelemetry()
+                if (result.isSuccess) {
+                    _telemetry.value = result.getOrNull()
+                } else {
+                    _telemetry.value = null
+                }
+                delay(2000)
+            }
+        }
+    }
 
     override suspend fun syncFaceEmbeddings(embeddingsJson: String): Result<Unit> {
         return Result.success(Unit)

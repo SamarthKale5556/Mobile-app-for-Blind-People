@@ -51,4 +51,31 @@ class GeminiGenerativeAiRepositoryImpl @Inject constructor() : GenerativeAiRepos
             Result.failure(e)
         }
     }
+    override suspend fun askAssistant(imageBytes: ByteArray, audioBytes: ByteArray): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val bitmap = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
+            
+            val prompt = """
+                You are an assistive AI for a visually impaired person.
+                The user has spoken a question or command, which is provided in the audio attachment.
+                The current scene in front of the user is provided in the image attachment.
+                
+                Answer the user's spoken question accurately, concisely, and based ONLY on what you can see in the image and what they asked.
+                Speak directly to the user. Keep it brief.
+            """.trimIndent()
+
+            val inputContent = content {
+                blob("audio/wav", audioBytes)
+                image(bitmap)
+                text(prompt)
+            }
+
+            val response = generativeModel.generateContent(inputContent)
+            val description = response.text ?: "I'm sorry, I couldn't process your request."
+            
+            Result.success(description.trim())
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }

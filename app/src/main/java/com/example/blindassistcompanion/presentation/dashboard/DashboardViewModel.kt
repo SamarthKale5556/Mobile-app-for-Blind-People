@@ -2,6 +2,8 @@ package com.example.blindassistcompanion.presentation.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.blindassistcompanion.domain.scene.AiAssistantUseCase
+import com.example.blindassistcompanion.domain.repository.PiCameraClient
 import com.example.blindassistcompanion.domain.model.ConnectionState
 import com.example.blindassistcompanion.domain.model.DeviceCommand
 import com.example.blindassistcompanion.domain.model.PiTelemetry
@@ -34,7 +36,9 @@ class DashboardViewModel @Inject constructor(
     observePiStatusUseCase: ObservePiStatusUseCase,
     private val sendCommandUseCase: SendCommandUseCase,
     private val describeSurroundingsUseCase: DescribeSurroundingsUseCase,
-    private val runDemoUseCase: RunDemoUseCase
+    private val runDemoUseCase: RunDemoUseCase,
+    private val aiAssistantUseCase: AiAssistantUseCase,
+    private val piCameraClient: PiCameraClient
 ) : ViewModel() {
 
     private val _sceneState = MutableStateFlow<SceneDescriptionState>(SceneDescriptionState.Idle)
@@ -50,6 +54,12 @@ class DashboardViewModel @Inject constructor(
             observePiStatusUseCase().collect { telemetry ->
                 if (telemetry?.lastAlert?.contains("SOS", ignoreCase = true) == true) {
                     _sosTriggerEvent.emit(Unit)
+                }
+                telemetry?.events?.forEach { event ->
+                    when (event) {
+                        "SINGLE_CLICK" -> describeSurroundings()
+                        "DOUBLE_CLICK" -> askAiAssistant()
+                    }
                 }
             }
         }
@@ -121,6 +131,24 @@ class DashboardViewModel @Inject constructor(
                 _sceneState.value = state
             }
             _demoActive.value = false
+        }
+    }
+
+    fun askAiAssistant() {
+        if (_sceneState.value !is SceneDescriptionState.Idle && _sceneState.value !is SceneDescriptionState.Success && _sceneState.value !is SceneDescriptionState.Error) {
+            return // Already processing
+        }
+        viewModelScope.launch {
+            aiAssistantUseCase().collect { state ->
+                _sceneState.value = state
+            }
+        }
+    }
+
+    fun triggerAiAssistantRemote() {
+        viewModelScope.launch {
+            piCameraClient.triggerAiRecording()
+            // The Pi will record audio, queue a DOUBLE_CLICK event, and our polling loop will catch it automatically!
         }
     }
 

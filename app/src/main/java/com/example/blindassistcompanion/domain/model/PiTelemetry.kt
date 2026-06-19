@@ -1,5 +1,8 @@
 package com.example.blindassistcompanion.domain.model
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class PiTelemetry(
     val batteryPercent: Int,
     val batteryVoltage: Float,
@@ -13,9 +16,11 @@ data class PiTelemetry(
     val faceRecognitionStatus: ComponentStatus,
     val inferenceFps: Float,
     val firmwareVersion: String,
-    val lastAlert: String?
+    val lastAlert: String?,
+    val events: List<String> = emptyList()
 )
 
+@Serializable
 enum class ComponentStatus {
     ACTIVE,
     ERROR,
