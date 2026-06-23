@@ -8,14 +8,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
+import com.google.ai.client.generativeai.type.generationConfig
+
 class GeminiGenerativeAiRepositoryImpl @Inject constructor() : GenerativeAiRepository {
 
     // Hardcoded API key for MVP phase as authorized by user
     private val apiKey = "YOUR_API_KEY_HERE"
 
     private val generativeModel = GenerativeModel(
-        modelName = "gemini-2.5-flash",
-        apiKey = apiKey
+        modelName = "gemini-2.5-flash-lite",
+        apiKey = apiKey,
+        generationConfig = generationConfig {
+            maxOutputTokens = 60
+            temperature = 0.4f
+        }
     )
 
     override suspend fun generateSceneDescription(imageBytes: ByteArray): Result<String> = withContext(Dispatchers.IO) {
@@ -51,21 +57,18 @@ class GeminiGenerativeAiRepositoryImpl @Inject constructor() : GenerativeAiRepos
             Result.failure(e)
         }
     }
-    override suspend fun askAssistant(imageBytes: ByteArray, audioBytes: ByteArray): Result<String> = withContext(Dispatchers.IO) {
+    override suspend fun askAssistant(imageBytes: ByteArray, textPrompt: String): Result<String> = withContext(Dispatchers.IO) {
         try {
             val bitmap = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
             
             val prompt = """
                 You are an assistive AI for a visually impaired person.
-                The user has spoken a question or command, which is provided in the audio attachment.
                 The current scene in front of the user is provided in the image attachment.
                 
-                Answer the user's spoken question accurately, concisely, and based ONLY on what you can see in the image and what they asked.
-                Speak directly to the user. Keep it brief.
+                $textPrompt
             """.trimIndent()
 
             val inputContent = content {
-                blob("audio/wav", audioBytes)
                 image(bitmap)
                 text(prompt)
             }
@@ -75,7 +78,55 @@ class GeminiGenerativeAiRepositoryImpl @Inject constructor() : GenerativeAiRepos
             
             Result.success(description.trim())
         } catch (e: Exception) {
-            Result.failure(e)
+            val errorMsg = e.localizedMessage ?: ""
+            if (errorMsg.contains("503") || errorMsg.contains("UNAVAILABLE") || errorMsg.contains("MissingFieldException")) {
+                Result.failure(Exception("The AI server is currently overloaded due to high demand. Please try again in a few moments."))
+            } else if (errorMsg.contains("429") || errorMsg.contains("Quota")) {
+                Result.failure(Exception("You have reached the API speed limit. Please wait 10 seconds before asking another question."))
+            } else {
+                Result.failure(e)
+            }
+        }
+    }
+    override suspend fun askAssistantWithAudio(imageBytes: ByteArray, audioBytes: ByteArray, textPrompt: String): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val bitmap = try {
+                BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
+            } catch (e: Exception) {
+                null
+            }
+            
+            val prompt = """
+                You are an assistive AI for a visually impaired person.
+                The user's spoken question is provided in the audio attachment.
+                
+                CRITICAL INSTRUCTION:
+                Check if an image was provided with this prompt.
+                If NO image is attached, you MUST NOT guess or make up a scene. You must ONLY reply (in the user's language) with: "The camera is disconnected, so I cannot see anything right now." and answer any general questions they might have asked.
+                If an image IS attached, describe the image to answer their question.
+                
+                $textPrompt
+            """.trimIndent()
+
+            val inputContent = content {
+                bitmap?.let { image(it) }
+                blob("audio/mp4", audioBytes)
+                text(prompt)
+            }
+
+            val response = generativeModel.generateContent(inputContent)
+            val description = response.text ?: "I'm sorry, I couldn't process your request."
+            
+            Result.success(description.trim())
+        } catch (e: Exception) {
+            val errorMsg = e.localizedMessage ?: ""
+            if (errorMsg.contains("503") || errorMsg.contains("UNAVAILABLE") || errorMsg.contains("MissingFieldException")) {
+                Result.failure(Exception("The AI server is currently overloaded due to high demand. Please try again in a few moments."))
+            } else if (errorMsg.contains("429") || errorMsg.contains("Quota")) {
+                Result.failure(Exception("You have reached the API speed limit. Please wait 10 seconds before asking another question."))
+            } else {
+                Result.failure(e)
+            }
         }
     }
 }

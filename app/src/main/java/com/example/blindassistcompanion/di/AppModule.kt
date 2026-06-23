@@ -25,6 +25,17 @@ import com.example.blindassistcompanion.domain.repository.GenerativeAiRepository
 import com.example.blindassistcompanion.domain.repository.TtsRepository
 import com.example.blindassistcompanion.domain.repository.PiCameraClient
 import com.example.blindassistcompanion.data.ml.FaceEmbeddingPipeline
+import com.example.blindassistcompanion.domain.repository.AudioRecorder
+import com.example.blindassistcompanion.data.audio.BluetoothAudioRecorderImpl
+import com.example.blindassistcompanion.data.sarvam.SarvamApiService
+import com.example.blindassistcompanion.data.tts.SarvamTtsRepositoryImpl
+import com.example.blindassistcompanion.BuildConfig
+import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.Retrofit
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -67,6 +78,30 @@ object AppModule {
         val bluetoothManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager?
         return bluetoothManager?.adapter
     }
+
+    @Provides
+    @Singleton
+    fun provideSarvamApiService(): SarvamApiService {
+        val json = Json { ignoreUnknownKeys = true }
+        val contentType = "application/json".toMediaType()
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val request = chain.request().newBuilder()
+                    .addHeader("api-subscription-key", BuildConfig.SARVAM_API_KEY)
+                    .build()
+                chain.proceed(request)
+            }
+            .addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BODY })
+            .build()
+
+        return Retrofit.Builder()
+            .baseUrl("https://api.sarvam.ai/")
+            .client(client)
+            .addConverterFactory(json.asConverterFactory(contentType))
+            .build()
+            .create(SarvamApiService::class.java)
+    }
 }
 
 @Module
@@ -78,6 +113,12 @@ abstract class RepositoryModule {
     abstract fun bindTtsRepository(
         impl: PiTtsRepositoryImpl
     ): TtsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAudioRecorder(
+        impl: BluetoothAudioRecorderImpl
+    ): AudioRecorder
 
     @Binds
     @Singleton

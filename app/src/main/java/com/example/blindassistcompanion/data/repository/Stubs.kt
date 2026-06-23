@@ -30,7 +30,7 @@ class DeviceRepositoryImpl @Inject constructor(
                 } else {
                     _telemetry.value = null
                 }
-                delay(2000)
+                delay(1000)
             }
         }
     }

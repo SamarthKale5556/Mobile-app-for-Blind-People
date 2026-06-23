@@ -34,14 +34,24 @@ fun MainNavigation() {
               onNavigateToSettings = { /* TODO */ },
               onNavigateToAssistant = { /* TODO */ },
               onNavigateToFaces = { backStack.add(Faces) },
-              onNavigateToSos = { backStack.add(Sos) }
+              onNavigateToSos = { autoTrigger -> backStack.add(Sos(autoTrigger)) }
           )
         }
-        entry<Sos> {
+        entry<Sos> { arg ->
             val viewModel: com.example.blindassistcompanion.presentation.sos.SosViewModel = hiltViewModel()
+            val dashboardViewModel: com.example.blindassistcompanion.presentation.dashboard.DashboardViewModel = hiltViewModel()
             com.example.blindassistcompanion.presentation.sos.SosScreen(
                 viewModel = viewModel,
-                onNavigateBack = { backStack.removeLastOrNull() }
+                autoTrigger = arg.autoTrigger,
+                onNavigateBack = { backStack.removeLastOrNull() },
+                onSceneDescribe = { 
+                    dashboardViewModel.describeSurroundings()
+                    backStack.removeLastOrNull() 
+                },
+                onAiAssistant = { 
+                    dashboardViewModel.askAiAssistant()
+                    backStack.removeLastOrNull() 
+                }
             )
         }
         entry<Faces> {

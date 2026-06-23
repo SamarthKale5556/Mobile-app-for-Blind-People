@@ -2,7 +2,8 @@ package com.example.blindassistcompanion.domain.repository
 
 interface GenerativeAiRepository {
     suspend fun generateSceneDescription(imageBytes: ByteArray): Result<String>
-    suspend fun askAssistant(imageBytes: ByteArray, audioBytes: ByteArray): Result<String>
+    suspend fun askAssistant(imageBytes: ByteArray, textPrompt: String): Result<String>
+    suspend fun askAssistantWithAudio(imageBytes: ByteArray, audioBytes: ByteArray, textPrompt: String): Result<String>
 }
 
 interface PiCameraClient {

@@ -17,7 +17,8 @@ data class PiTelemetry(
     val inferenceFps: Float,
     val firmwareVersion: String,
     val lastAlert: String?,
-    val events: List<String> = emptyList()
+    val events: List<String> = emptyList(),
+    val tofDistanceMm: Float = 0f
 )
 
 @Serializable

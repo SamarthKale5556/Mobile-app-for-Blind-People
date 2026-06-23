@@ -33,14 +33,23 @@ fun DashboardScreen(
     onNavigateToSettings: () -> Unit,
     onNavigateToAssistant: () -> Unit,
     onNavigateToFaces: () -> Unit,
-    onNavigateToSos: () -> Unit
+    onNavigateToSos: (Boolean) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val sceneState by viewModel.sceneState.collectAsState()
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
         viewModel.sosTriggerEvent.collect {
-            onNavigateToSos()
+            onNavigateToSos(true)
+        }
+    }
+
+    val permissionsLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val recordAudioGranted = permissions[android.Manifest.permission.RECORD_AUDIO] ?: false
+        if (recordAudioGranted) {
+            viewModel.askAiAssistant()
         }
     }
 
@@ -76,8 +85,14 @@ fun DashboardScreen(
                     onNavigateToDeviceStatus = onNavigateToDeviceStatus,
                     onNavigateToSettings = onNavigateToSettings,
                     onNavigateToFaces = onNavigateToFaces,
-                    onNavigateToSos = onNavigateToSos,
-                    onTriggerAiAssistant = { viewModel.triggerAiAssistantRemote() },
+                    onNavigateToSos = { onNavigateToSos(false) },
+                    onTriggerAiAssistant = { 
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                            permissionsLauncher.launch(arrayOf(android.Manifest.permission.RECORD_AUDIO, android.Manifest.permission.BLUETOOTH_CONNECT))
+                        } else {
+                            permissionsLauncher.launch(arrayOf(android.Manifest.permission.RECORD_AUDIO))
+                        }
+                    },
                     onDescribeSurroundings = { viewModel.describeSurroundings() },
                     onRunDemo = { viewModel.runDemo() }
                 )
@@ -129,6 +144,11 @@ fun SceneDescriptionOverlay(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 when (sceneState) {
+                    is com.example.blindassistcompanion.domain.scene.SceneDescriptionState.Listening -> {
+                        Icon(Icons.Default.Mic, contentDescription = null, tint = Color(0xFFE53935), modifier = Modifier.size(48.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text("Listening...", color = Color.White)
+                    }
                     is com.example.blindassistcompanion.domain.scene.SceneDescriptionState.ConnectingToCamera -> {
                         CircularProgressIndicator(color = Color(0xFF3F51B5))
                         Spacer(modifier = Modifier.height(16.dp))

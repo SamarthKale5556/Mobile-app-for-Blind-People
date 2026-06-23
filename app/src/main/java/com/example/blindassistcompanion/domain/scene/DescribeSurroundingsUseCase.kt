@@ -16,6 +16,7 @@ sealed class SceneDescriptionState {
     object FetchingImage : SceneDescriptionState()
     object AnalyzingScene : SceneDescriptionState()
     object Speaking : SceneDescriptionState()
+    object Listening : SceneDescriptionState()
     data class Success(val description: String) : SceneDescriptionState()
     data class Error(val message: String) : SceneDescriptionState()
 }
@@ -27,7 +28,7 @@ class DescribeSurroundingsUseCase @Inject constructor(
     private val generativeAiRepository: GenerativeAiRepository,
     private val ttsRepository: TtsRepository
 ) {
-    operator fun invoke(): Flow<SceneDescriptionState> = flow {
+    operator fun invoke(customPrompt: String? = null): Flow<SceneDescriptionState> = flow {
         try {
             // 1. Send START_WIFI command over BLE
             emit(SceneDescriptionState.ConnectingToCamera)
@@ -47,7 +48,11 @@ class DescribeSurroundingsUseCase @Inject constructor(
 
             // 5. Analyze with Gemini
             emit(SceneDescriptionState.AnalyzingScene)
-            val descriptionResult = generativeAiRepository.generateSceneDescription(imageBytes)
+            val descriptionResult = if (customPrompt != null) {
+                generativeAiRepository.askAssistant(imageBytes, customPrompt)
+            } else {
+                generativeAiRepository.generateSceneDescription(imageBytes)
+            }
             val description = descriptionResult.getOrThrow()
 
             // 6. Speak to User
@@ -61,7 +66,14 @@ class DescribeSurroundingsUseCase @Inject constructor(
             // Ensure Hotspot disconnects on failure
             bleRepository.writeCommand(DeviceCommand.StopWifi)
             hotspotRepository.disconnectFromHotspot()
-            emit(SceneDescriptionState.Error(e.localizedMessage ?: "Failed to describe surroundings"))
+            val errorMsg = e.localizedMessage ?: ""
+            val friendlyMessage = if (errorMsg.contains("quota", ignoreCase = true) || errorMsg.contains("429")) {
+                "The daily limit for AI descriptions has been reached. Please try again later."
+            } else {
+                "Failed to describe surroundings."
+            }
+            ttsRepository.speak(friendlyMessage)
+            emit(SceneDescriptionState.Error(friendlyMessage))
         }
     }
 }

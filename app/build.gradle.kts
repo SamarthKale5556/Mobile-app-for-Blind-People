@@ -6,6 +6,17 @@ plugins {
   alias(libs.plugins.ksp)
 }
 
+import java.util.Properties
+import java.io.FileInputStream
+
+val localProperties = Properties()
+val localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localProperties.load(FileInputStream(localPropertiesFile))
+}
+val sarvamApiKey = localProperties.getProperty("SARVAM_API_KEY") ?: ""
+
+
 android {
     namespace = "com.example.blindassistcompanion"
     compileSdk = 36
@@ -15,6 +26,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "SARVAM_API_KEY", "\"$sarvamApiKey\"")
     }
 
     buildTypes {
@@ -30,7 +42,7 @@ android {
     buildFeatures {
       compose = true
       aidl = false
-      buildConfig = false
+      buildConfig = true
       shaders = false
     }
 
@@ -115,4 +127,10 @@ dependencies {
 
   // Serialization
   implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
+
+  // Retrofit & Networking
+  implementation(libs.retrofit)
+  implementation(libs.okhttp)
+  implementation(libs.okhttp.logging)
+  implementation(libs.retrofit.kotlinx.serialization)
 }

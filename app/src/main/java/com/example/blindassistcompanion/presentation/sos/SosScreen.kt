@@ -22,13 +22,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SosScreen(
     viewModel: SosViewModel,
-    onNavigateBack: () -> Unit
+    autoTrigger: Boolean = false,
+    onNavigateBack: () -> Unit,
+    onSceneDescribe: () -> Unit,
+    onAiAssistant: () -> Unit
 ) {
     val emergencyContacts by viewModel.emergencyContacts.collectAsState()
     val isSosTriggered by viewModel.isSosTriggered.collectAsState()
@@ -43,6 +48,18 @@ fun SosScreen(
         val granted = permissions.entries.all { it.value }
         if (granted) {
             viewModel.triggerSos()
+        }
+    }
+
+    LaunchedEffect(autoTrigger) {
+        if (autoTrigger && !isSosTriggered) {
+            permissionsLauncher.launch(
+                arrayOf(
+                    Manifest.permission.SEND_SMS,
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
         }
     }
 
@@ -108,13 +125,25 @@ fun SosScreen(
                             .size(if (isSosTriggered) 200.dp else 180.dp + (holdProgress * 20).dp)
                             .clip(CircleShape)
                             .background(Color(0xFFFF4444))
-                            .clickable {
-                                isHolding = true
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onPress = { _ ->
+                                        isHolding = true
+                                        tryAwaitRelease()
+                                        isHolding = false
+                                    },
+                                    onDoubleTap = { _ ->
+                                        onAiAssistant()
+                                    },
+                                    onTap = { _ ->
+                                        onSceneDescribe()
+                                    }
+                                )
                             },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (isSosTriggered) "SENT" else "SOS",
+                            text = "PUSH",
                             color = Color.White,
                             fontSize = 32.sp,
                             fontWeight = FontWeight.Bold

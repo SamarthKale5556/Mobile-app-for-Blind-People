@@ -46,19 +46,27 @@ class DashboardViewModel @Inject constructor(
 
     private val _demoActive = MutableStateFlow(false)
 
-    private val _sosTriggerEvent = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
+    private val _sosTriggerEvent = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(
+        replay = 1,
+        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
+    )
     val sosTriggerEvent = _sosTriggerEvent.asSharedFlow()
+
+    private var lastProcessedEvents: List<String> = emptyList()
 
     init {
         viewModelScope.launch {
             observePiStatusUseCase().collect { telemetry ->
-                if (telemetry?.lastAlert?.contains("SOS", ignoreCase = true) == true) {
-                    _sosTriggerEvent.emit(Unit)
-                }
-                telemetry?.events?.forEach { event ->
-                    when (event) {
-                        "SINGLE_CLICK" -> describeSurroundings()
-                        "DOUBLE_CLICK" -> askAiAssistant()
+                val currentEvents = telemetry?.events ?: emptyList()
+                if (currentEvents != lastProcessedEvents) {
+                    lastProcessedEvents = currentEvents
+                    currentEvents.forEach { event ->
+                        when (event) {
+                            "SINGLE_CLICK" -> describeSurroundings()
+                            "DOUBLE_CLICK" -> askAiAssistant()
+                            "LONG_PRESS" -> triggerSos()
+                            "OBSTACLE_CLOSE" -> handleObstacleClose()
+                        }
                     }
                 }
             }
@@ -121,6 +129,17 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
+    private fun handleObstacleClose() {
+        if (_sceneState.value !is SceneDescriptionState.Idle && _sceneState.value !is SceneDescriptionState.Success && _sceneState.value !is SceneDescriptionState.Error) {
+            return // Already processing
+        }
+        viewModelScope.launch {
+            describeSurroundingsUseCase("WARNING: The ToF sensor has detected an obstacle very close to the user (less than 1 meter away). What is this object? Keep your answer to 1 short sentence.").collect { state ->
+                _sceneState.value = state
+            }
+        }
+    }
+
     fun runDemo() {
         if (_sceneState.value !is SceneDescriptionState.Idle && _sceneState.value !is SceneDescriptionState.Success && _sceneState.value !is SceneDescriptionState.Error) {
             return // Already processing
@@ -149,6 +168,12 @@ class DashboardViewModel @Inject constructor(
         viewModelScope.launch {
             piCameraClient.triggerAiRecording()
             // The Pi will record audio, queue a DOUBLE_CLICK event, and our polling loop will catch it automatically!
+        }
+    }
+
+    private fun triggerSos() {
+        viewModelScope.launch {
+            _sosTriggerEvent.emit(Unit)
         }
     }
 

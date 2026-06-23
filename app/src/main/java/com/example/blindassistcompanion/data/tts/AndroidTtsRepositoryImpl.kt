@@ -21,6 +21,14 @@ class AndroidTtsRepositoryImpl @Inject constructor(
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             tts?.language = Locale.US
+            
+            // Route TTS audio through the Voice Call stream for Bluetooth Headset compatibility
+            val attrs = android.media.AudioAttributes.Builder()
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                .setUsage(android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                .build()
+            tts?.setAudioAttributes(attrs)
+            
             isInitialized = true
         }
     }
