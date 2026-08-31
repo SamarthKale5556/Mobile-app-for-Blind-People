@@ -79,13 +79,15 @@ class AiAssistantUseCase @Inject constructor(
             val sttResponse = try {
                 sarvamApi.transcribeSpeech(body, model, languageCode = languageCodeBody)
             } catch (e: Exception) {
-                ttsRepository.speak("Failed to connect to Sarvam translation service.")
-                emit(SceneDescriptionState.Error("Sarvam STT failed: ${e.localizedMessage}"))
-                return@flow
+                null
             }
             
-            val transcriptText = sttResponse.transcript
-            val detectedLanguageCode = sttResponse.languageCode ?: "en-IN"
+            val transcriptText = sttResponse?.transcript ?: "Describe what is in front of me in detail."
+            val detectedLanguageCode = sttResponse?.languageCode ?: "en-IN"
+            
+            if (sttResponse == null) {
+                ttsRepository.speak("Describing scene in English.")
+            }
 
             // Map BCP-47 code to explicit language name so Gemini Flash Lite doesn't get confused
             // We strictly limit this to English, Hindi, and Marathi.
