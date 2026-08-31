@@ -10,11 +10,22 @@ import java.net.HttpURLConnection
 import java.net.URL
 import javax.inject.Inject
 
-class PiTtsRepositoryImpl @Inject constructor() : TtsRepository {
+class PiTtsRepositoryImpl @Inject constructor(
+    private val networkRepository: com.example.blindassistcompanion.domain.repository.NetworkRepository
+) : TtsRepository {
 
-    // Replace this IP with the actual IP address of the Raspberry Pi on your phone's hotspot
-    // Make sure it matches the one in PiCameraClientImpl.kt
-    private val piTtsUrl = "http://10.178.164.7:5000/api/v1/speaker/speak"
+    private fun getBaseUrl(): String {
+        val state = networkRepository.networkState.value
+        if (state is com.example.blindassistcompanion.domain.model.PiNetworkState.Ready) {
+            return state.baseUrl
+        }
+        if (state is com.example.blindassistcompanion.domain.model.PiNetworkState.WifiConnected) {
+            return "http://${state.ip}:${state.port}"
+        }
+        return "http://127.0.0.1:5000"
+    }
+
+    private val piTtsUrl get() = "${getBaseUrl()}/api/v1/speaker/speak"
     private val scope = CoroutineScope(Dispatchers.IO)
 
     override fun speak(text: String) {

@@ -4,6 +4,7 @@ import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
 @Serializable data object Main : NavKey
+@Serializable data object DeviceStatus : NavKey
 @Serializable data object Faces : NavKey
 @Serializable data object AddFamily : NavKey
 @Serializable data class Sos(val autoTrigger: Boolean = false) : NavKey

@@ -20,6 +20,9 @@ class BleRepositoryImpl @Inject constructor(
     override val connectionState: StateFlow<ConnectionState>
         get() = connectionManager.connectionState
 
+    override val networkState: StateFlow<com.example.blindassistcompanion.domain.model.PiNetworkState>
+        get() = connectionManager.networkState
+
     // Exposed for raw telemetry parsing if needed outside of connection manager
     private val _telemetryFlow = MutableSharedFlow<ByteArray>(extraBufferCapacity = 10)
     override val telemetryFlow: Flow<ByteArray> = _telemetryFlow.asSharedFlow()

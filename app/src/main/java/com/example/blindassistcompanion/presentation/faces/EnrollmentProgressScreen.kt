@@ -7,6 +7,7 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -54,16 +56,21 @@ fun EnrollmentProgressScreen(
     }
 
     Scaffold(
-        containerColor = Color(0xFF121212),
+        containerColor = Color(0xFF0B0B0F), // Consistent space black background
         topBar = {
             TopAppBar(
-                title = { Text("Face Enrollment", color = Color.White) },
+                title = { 
+                    Column {
+                        Text("Face Enrollment", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        Text("Rotate your face slowly", color = Color(0xFF7E8494), fontSize = 12.sp)
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Cancel", tint = Color.White)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF121212))
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0B0B0F))
             )
         }
     ) { paddingValues ->
@@ -76,19 +83,29 @@ fun EnrollmentProgressScreen(
             verticalArrangement = Arrangement.Center
         ) {
             
-            // Camera Viewfinder
+            // Camera Viewfinder Box
             var isFrontCamera by remember { mutableStateOf(true) }
             val cameraSelector = if (isFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
 
             Box(
                 modifier = Modifier
                     .size(280.dp)
-                    .clip(RoundedCornerShape(140.dp))
-                    .background(Color(0xFF1E1E2C)),
+                    .clip(CircleShape)
+                    .border(
+                        width = 3.dp,
+                        brush = Brush.linearGradient(listOf(Color(0xFF8E2DE2), Color(0xFF4A00E0))),
+                        shape = CircleShape
+                    )
+                    .background(Color(0xFF13131D)),
                 contentAlignment = Alignment.Center
             ) {
                 if (isComplete) {
-                    Icon(Icons.Default.Check, contentDescription = "Complete", tint = Color.Green, modifier = Modifier.size(80.dp))
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = "Complete",
+                        tint = Color(0xFF4CAF50),
+                        modifier = Modifier.size(80.dp)
+                    )
                 } else {
                     AndroidView(
                         factory = { ctx ->
@@ -148,12 +165,15 @@ fun EnrollmentProgressScreen(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF3F51B5))
+                        .background(
+                            Brush.linearGradient(listOf(Color(0xFF8E2DE2), Color(0xFF4A00E0)))
+                        )
                 ) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = "Flip Camera",
-                        tint = Color.White
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
@@ -162,34 +182,36 @@ fun EnrollmentProgressScreen(
 
             Text(
                 text = feedbackMessage,
-                color = if (feedbackMessage == "Capture successful!") Color.Green else Color.White,
+                color = if (feedbackMessage == "Capture successful!") Color(0xFF4CAF50) else Color.White,
                 fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.5).sp
             )
             
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Text(
                 text = "Step ${currentStep + 1} of 5",
-                color = Color.Gray,
-                fontSize = 16.sp
+                color = Color(0xFF7E8494),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 for (i in 0 until 5) {
                     Box(
                         modifier = Modifier
-                            .size(12.dp)
+                            .size(10.dp)
                             .clip(CircleShape)
                             .background(
                                 when {
-                                    i < currentStep -> Color.Green
-                                    i == currentStep -> Color(0xFF3F51B5)
-                                    else -> Color.DarkGray
+                                    i < currentStep -> Color(0xFF4CAF50)
+                                    i == currentStep -> Color(0xFF8E2DE2)
+                                    else -> Color(0xFF2C2C3C)
                                 }
                             )
                     )

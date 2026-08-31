@@ -1,9 +1,12 @@
 package com.example.blindassistcompanion.presentation.faces
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -14,6 +17,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -62,23 +67,35 @@ fun FamilyListScreen(
     val searchQuery by viewModel.searchQuery.collectAsState()
 
     Scaffold(
-        containerColor = Color(0xFF121212),
+        containerColor = Color(0xFF0B0B0F), // Consistent background
         topBar = {
             TopAppBar(
-                title = { Text("Family & Friends", color = Color.White) },
+                title = { 
+                    Column {
+                        Text("Family & Friends", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        Text("Manage recognized faces & priorities", color = Color(0xFF7E8494), fontSize = 12.sp)
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF121212))
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0B0B0F))
             )
         },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onAddFamilyMember,
-                containerColor = Color(0xFF3F51B5),
-                contentColor = Color.White
+                containerColor = Color.Transparent,
+                contentColor = Color.White,
+                shape = CircleShape,
+                modifier = Modifier
+                    .background(
+                        Brush.linearGradient(listOf(Color(0xFF8E2DE2), Color(0xFF4A00E0))),
+                        shape = CircleShape
+                    ),
+                elevation = FloatingActionButtonDefaults.elevation(0.dp) // Avoid square shadow below gradient
             ) {
                 Icon(Icons.Default.Add, contentDescription = "Add Family Member")
             }
@@ -88,33 +105,39 @@ fun FamilyListScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(16.dp)
+                .padding(horizontal = 24.dp, vertical = 8.dp)
         ) {
             TextField(
                 value = searchQuery,
                 onValueChange = { viewModel.updateSearchQuery(it) },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Search by name", color = Color.Gray) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color.Gray) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.horizontalGradient(listOf(Color(0xFF2C2C3C), Color(0xFF161622))),
+                        shape = RoundedCornerShape(16.dp)
+                    ),
+                placeholder = { Text("Search by name", color = Color(0xFF7E8494)) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF7E8494)) },
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color(0xFF1E1E2C),
-                    unfocusedContainerColor = Color(0xFF1E1E2C),
+                    focusedContainerColor = Color(0xFF13131D),
+                    unfocusedContainerColor = Color(0xFF13131D),
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White
                 ),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(16.dp)
             )
             
             Spacer(modifier = Modifier.height(24.dp))
 
             if (members.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No family members found.", color = Color.Gray)
+                    Text("No family members found.", color = Color(0xFF7E8494))
                 }
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     items(members) { member ->
                         FamilyMemberCard(member = member, onClick = { onFamilyMemberClick(member.uuid) })
                     }
@@ -129,25 +152,52 @@ fun FamilyMemberCard(member: FamilyMember, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() },
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E2C)),
-        shape = RoundedCornerShape(16.dp)
+            .clickable { onClick() }
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFF2C2C3C), Color(0xFF161622))
+                ),
+                shape = RoundedCornerShape(22.dp)
+            ),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF13131D)),
+        shape = RoundedCornerShape(22.dp)
     ) {
         Row(
             modifier = Modifier
-                .padding(16.dp)
+                .padding(18.dp)
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = member.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text(text = member.relationship, color = Color.Gray, fontSize = 14.sp)
+            // Rounded avatar placeholder
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF201D2D)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = member.name.firstOrNull()?.toString()?.uppercase() ?: "",
+                    color = Color(0xFFB39DDB),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
+            
+            Spacer(modifier = Modifier.width(16.dp))
+            
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = member.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(text = member.relationship, color = Color(0xFF7E8494), fontSize = 13.sp)
+            }
+            
             if (member.emergencyPriority) {
                 Icon(
                     imageVector = Icons.Default.Warning,
                     contentDescription = "Emergency Priority",
-                    tint = Color(0xFFE57373)
+                    tint = Color(0xFFE57373),
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }

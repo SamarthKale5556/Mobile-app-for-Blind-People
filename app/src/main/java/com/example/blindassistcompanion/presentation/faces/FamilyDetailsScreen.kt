@@ -1,6 +1,10 @@
 package com.example.blindassistcompanion.presentation.faces
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
@@ -10,6 +14,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -68,10 +74,15 @@ fun FamilyDetailsScreen(
     }
 
     Scaffold(
-        containerColor = Color(0xFF121212),
+        containerColor = Color(0xFF0B0B0F), // Consistent space black background
         topBar = {
             TopAppBar(
-                title = { Text("Family Details", color = Color.White) },
+                title = { 
+                    Column {
+                        Text("Family Details", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        Text("Analyze face recognition patterns", color = Color(0xFF7E8494), fontSize = 12.sp)
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
@@ -85,40 +96,77 @@ fun FamilyDetailsScreen(
                         Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFE57373))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF121212))
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0B0B0F))
             )
         }
     ) { paddingValues ->
         if (member == null) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Color(0xFF3F51B5))
+                CircularProgressIndicator(color = Color(0xFF8E2DE2))
             }
         } else {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
-                    .padding(16.dp),
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = null,
-                    tint = Color.Gray,
-                    modifier = Modifier.size(100.dp)
-                )
                 Spacer(modifier = Modifier.height(16.dp))
-                Text(text = member!!.name, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Text(text = member!!.relationship, color = Color.Gray, fontSize = 18.sp)
+                
+                // Styled profile photo container
+                Box(
+                    modifier = Modifier
+                        .size(110.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFF8E2DE2), Color(0xFF4A00E0))
+                            )
+                        )
+                        .padding(3.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                            .background(Color(0xFF0B0B0F)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = null,
+                            tint = Color(0xFFB39DDB),
+                            modifier = Modifier.size(54.dp)
+                        )
+                    }
+                }
+                
+                Spacer(modifier = Modifier.height(20.dp))
+                Text(text = member!!.name, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
+                Text(text = member!!.relationship, color = Color(0xFF7E8494), fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 
                 if (member!!.emergencyPriority) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = "🚨 EMERGENCY PRIORITY", color = Color(0xFFE57373), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0x33FF5252))
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = "🚨 EMERGENCY PRIORITY",
+                            color = Color(0xFFFF5252),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
+                        )
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(40.dp))
 
-                Divider(color = Color.DarkGray)
+                Divider(color = Color(0xFF1E1E2C), thickness = 0.5.dp)
 
                 AnalyticsRow("Recognition Count", "${member!!.recognitionCount}")
                 AnalyticsRow("Average Confidence", "${(member!!.averageConfidence * 100).toInt()}%")
@@ -129,7 +177,7 @@ fun FamilyDetailsScreen(
         if (showDeleteConfirm) {
             AlertDialog(
                 onDismissRequest = { showDeleteConfirm = false },
-                title = { Text("Delete ${member?.name}?") },
+                title = { Text("Delete ${member?.name}?", fontWeight = FontWeight.Bold) },
                 text = { Text("This will permanently remove their face embedding from the device and the Raspberry Pi.") },
                 confirmButton = {
                     TextButton(
@@ -137,17 +185,19 @@ fun FamilyDetailsScreen(
                             viewModel.deleteMember(onDeleted = onNavigateBack)
                         }
                     ) {
-                        Text("Delete", color = Color(0xFFE57373))
+                        Text("Delete", color = Color(0xFFFF5252), fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showDeleteConfirm = false }) {
-                        Text("Cancel", color = Color.Gray)
+                        Text("Cancel", color = Color(0xFF7E8494))
                     }
                 },
-                containerColor = Color(0xFF1E1E2C),
+                containerColor = Color(0xFF13131D),
                 titleContentColor = Color.White,
-                textContentColor = Color.LightGray
+                textContentColor = Color(0xFF9095A6),
+                modifier = Modifier.border(1.dp, Color(0xFF2C2C3C), RoundedCornerShape(28.dp)),
+                shape = RoundedCornerShape(28.dp)
             )
         }
     }
@@ -158,11 +208,12 @@ fun AnalyticsRow(label: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(vertical = 18.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label, color = Color.Gray, fontSize = 16.sp)
+        Text(text = label, color = Color(0xFF7E8494), fontSize = 15.sp, fontWeight = FontWeight.Medium)
         Text(text = value, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
-    Divider(color = Color.DarkGray)
+    Divider(color = Color(0xFF1E1E2C), thickness = 0.5.dp)
 }

@@ -24,6 +24,8 @@ import com.example.blindassistcompanion.domain.repository.HotspotRepository
 import com.example.blindassistcompanion.domain.repository.GenerativeAiRepository
 import com.example.blindassistcompanion.domain.repository.TtsRepository
 import com.example.blindassistcompanion.domain.repository.PiCameraClient
+import com.example.blindassistcompanion.domain.repository.NetworkRepository
+import com.example.blindassistcompanion.data.network.NetworkRepositoryImpl
 import com.example.blindassistcompanion.data.ml.FaceEmbeddingPipeline
 import com.example.blindassistcompanion.domain.repository.AudioRecorder
 import com.example.blindassistcompanion.data.audio.BluetoothAudioRecorderImpl
@@ -161,4 +163,10 @@ abstract class RepositoryModule {
     abstract fun bindGenerativeAiRepository(
         impl: GeminiGenerativeAiRepositoryImpl
     ): GenerativeAiRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindNetworkRepository(
+        impl: NetworkRepositoryImpl
+    ): NetworkRepository
 }

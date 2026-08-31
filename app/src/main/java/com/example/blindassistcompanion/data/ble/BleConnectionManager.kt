@@ -17,9 +17,11 @@ import kotlinx.coroutines.launch
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.inject.Inject
+import javax.inject.Singleton
 
 import dagger.hilt.android.qualifiers.ApplicationContext
 
+@Singleton
 @SuppressLint("MissingPermission")
 class BleConnectionManager @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -33,16 +35,27 @@ class BleConnectionManager @Inject constructor(
     private val _telemetry = MutableStateFlow<PiTelemetry?>(null)
     val telemetry: StateFlow<PiTelemetry?> = _telemetry.asStateFlow()
 
+    private val _networkState = MutableStateFlow<com.example.blindassistcompanion.domain.model.PiNetworkState>(com.example.blindassistcompanion.domain.model.PiNetworkState.Disconnected)
+    val networkState: StateFlow<com.example.blindassistcompanion.domain.model.PiNetworkState> = _networkState.asStateFlow()
+
     private val scope = CoroutineScope(Dispatchers.IO)
+
+    private val descriptorWriteQueue = java.util.LinkedList<BluetoothGattDescriptor>()
+    private var isWritingDescriptor = false
 
     fun connect(macAddress: String) {
         if (bluetoothAdapter == null) {
             _connectionState.value = ConnectionState.Error("Bluetooth not available")
             return
         }
+        if (_connectionState.value == ConnectionState.Connected || _connectionState.value == ConnectionState.Connecting) {
+            Log.d("BleConnectionManager", "[BLE] Already connected or connecting, ignoring connect call")
+            return
+        }
 
         val device = bluetoothAdapter.getRemoteDevice(macAddress)
         _connectionState.value = ConnectionState.Connecting
+        Log.d("BleConnectionManager", "[BLE] Connecting to GATT on ${device.address}")
         bluetoothGatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
     }
 
@@ -51,6 +64,10 @@ class BleConnectionManager @Inject constructor(
         bluetoothGatt?.close()
         bluetoothGatt = null
         _connectionState.value = ConnectionState.Disconnected
+        synchronized(descriptorWriteQueue) {
+            descriptorWriteQueue.clear()
+            isWritingDescriptor = false
+        }
     }
 
     suspend fun writeCommand(command: DeviceCommand): Result<Unit> {
@@ -75,30 +92,64 @@ class BleConnectionManager @Inject constructor(
 
     private val gattCallback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+            Log.d("BleConnectionManager", "[BLE] onConnectionStateChange status: $status, newState: $newState")
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 when (newState) {
                     BluetoothProfile.STATE_CONNECTED -> {
+                        Log.d("BleConnectionManager", "[BLE] GATT connected")
                         _connectionState.value = ConnectionState.Connected
+                        _networkState.value = com.example.blindassistcompanion.domain.model.PiNetworkState.BleConnected
+                        Log.d("BleConnectionManager", "[BLE] Discovering services...")
                         gatt.discoverServices()
                     }
                     BluetoothProfile.STATE_DISCONNECTED -> {
+                        Log.d("BleConnectionManager", "[BLE] Android disconnected")
                         _connectionState.value = ConnectionState.Disconnected
+                        _networkState.value = com.example.blindassistcompanion.domain.model.PiNetworkState.Disconnected
+                        synchronized(descriptorWriteQueue) {
+                            descriptorWriteQueue.clear()
+                            isWritingDescriptor = false
+                        }
                         gatt.close()
                     }
                 }
             } else {
-                // Handle GATT 133 error by entering reconnecting state
-                Log.e("BleConnectionManager", "GATT Error: $status")
-                _connectionState.value = ConnectionState.Reconnecting
+                Log.e("BleConnectionManager", "[BLE] GATT Error: $status")
+                _connectionState.value = ConnectionState.Disconnected
+                _networkState.value = com.example.blindassistcompanion.domain.model.PiNetworkState.Disconnected
+                synchronized(descriptorWriteQueue) {
+                    descriptorWriteQueue.clear()
+                    isWritingDescriptor = false
+                }
                 gatt.close()
             }
         }
 
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
+            Log.d("BleConnectionManager", "[BLE] onServicesDiscovered status: $status")
             if (status == BluetoothGatt.GATT_SUCCESS) {
+                Log.d("BleConnectionManager", "[BLE] Services discovered")
                 enableNotifications(gatt, GattServiceDefinitions.TELEMETRY_CHARACTERISTIC_UUID)
                 enableNotifications(gatt, GattServiceDefinitions.EMERGENCY_CHARACTERISTIC_UUID)
+                enableNotifications(gatt, GattServiceDefinitions.NETWORK_INFO_CHARACTERISTIC_UUID)
             }
+        }
+
+        override fun onDescriptorWrite(
+            gatt: BluetoothGatt,
+            descriptor: BluetoothGattDescriptor,
+            status: Int
+        ) {
+            val uuid = descriptor.characteristic.uuid
+            Log.d("BleConnectionManager", "[BLE] onDescriptorWrite status: $status for $uuid")
+            if (status == BluetoothGatt.GATT_SUCCESS) {
+                if (uuid == GattServiceDefinitions.TELEMETRY_CHARACTERISTIC_UUID) {
+                    Log.d("BleConnectionManager", "[BLE] Telemetry notification enabled")
+                } else if (uuid == GattServiceDefinitions.NETWORK_INFO_CHARACTERISTIC_UUID) {
+                    Log.d("BleConnectionManager", "[BLE] Network info notification enabled")
+                }
+            }
+            writeNextDescriptor(gatt)
         }
 
         override fun onCharacteristicChanged(
@@ -112,6 +163,9 @@ class BleConnectionManager @Inject constructor(
                 GattServiceDefinitions.EMERGENCY_CHARACTERISTIC_UUID -> {
                     // Handle high priority emergency alerts
                 }
+                GattServiceDefinitions.NETWORK_INFO_CHARACTERISTIC_UUID -> {
+                    parseNetworkInfo(characteristic.value)
+                }
             }
         }
     }
@@ -121,9 +175,68 @@ class BleConnectionManager @Inject constructor(
         val characteristic = service.getCharacteristic(characteristicUuid) ?: return
         
         gatt.setCharacteristicNotification(characteristic, true)
-        val descriptor = characteristic.getDescriptor(GattServiceDefinitions.CCCD_UUID)
-        descriptor.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-        gatt.writeDescriptor(descriptor)
+        val descriptor = characteristic.getDescriptor(GattServiceDefinitions.CCCD_UUID) ?: return
+        
+        synchronized(descriptorWriteQueue) {
+            descriptorWriteQueue.add(descriptor)
+            if (!isWritingDescriptor) {
+                writeNextDescriptor(gatt)
+            }
+        }
+    }
+
+    private fun writeNextDescriptor(gatt: BluetoothGatt) {
+        val nextDescriptor = synchronized(descriptorWriteQueue) {
+            if (descriptorWriteQueue.isEmpty()) {
+                isWritingDescriptor = false
+                null
+            } else {
+                isWritingDescriptor = true
+                descriptorWriteQueue.poll()
+            }
+        }
+        
+        if (nextDescriptor != null) {
+            nextDescriptor.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+            val success = gatt.writeDescriptor(nextDescriptor)
+            Log.d("BleConnectionManager", "[BLE] Writing descriptor for ${nextDescriptor.characteristic.uuid}, success: $success")
+            if (!success) {
+                writeNextDescriptor(gatt)
+            }
+        }
+    }
+
+    private fun parseNetworkInfo(bytes: ByteArray) {
+        if (bytes.isEmpty()) return
+        Log.d("BleConnectionManager", "[BLE] Network state received")
+        try {
+            val stateByte = bytes[0].toInt()
+            if (stateByte == 0) {
+                _networkState.value = com.example.blindassistcompanion.domain.model.PiNetworkState.BleConnected
+            } else if (stateByte == 1) {
+                _networkState.value = com.example.blindassistcompanion.domain.model.PiNetworkState.WifiConnecting
+            } else if (stateByte == 2) {
+                if (bytes.size >= 4) {
+                    val buffer = ByteBuffer.wrap(bytes, 1, bytes.size - 1).order(ByteOrder.LITTLE_ENDIAN)
+                    val port = buffer.short.toInt() and 0xFFFF
+                    val ipBytes = ByteArray(bytes.size - 3)
+                    System.arraycopy(bytes, 3, ipBytes, 0, ipBytes.size)
+                    val ip = String(ipBytes, Charsets.UTF_8).trim()
+                    if (ip.isNotEmpty() && ip != "127.0.0.1") {
+                        Log.d("BleConnectionManager", "[BLE] IP received: $ip")
+                        _networkState.value = com.example.blindassistcompanion.domain.model.PiNetworkState.WifiConnected(ip, port)
+                    } else {
+                        _networkState.value = com.example.blindassistcompanion.domain.model.PiNetworkState.BleConnected
+                    }
+                } else {
+                    _networkState.value = com.example.blindassistcompanion.domain.model.PiNetworkState.BleConnected
+                }
+            } else {
+                _networkState.value = com.example.blindassistcompanion.domain.model.PiNetworkState.BleConnected
+            }
+        } catch (e: Exception) {
+            Log.e("BleConnectionManager", "Failed to parse NetworkInfo", e)
+        }
     }
 
     private fun parseTelemetry(bytes: ByteArray) {
@@ -161,6 +274,12 @@ class BleConnectionManager @Inject constructor(
             DeviceCommand.RebootDevice -> byteArrayOf(0x05)
             DeviceCommand.ShutdownDevice -> byteArrayOf(0x06)
             DeviceCommand.TriggerSOS -> byteArrayOf(0x07)
+            is DeviceCommand.ProvisionWifi -> {
+                val prefix = byteArrayOf(0x08)
+                val ssidBytes = command.ssid.toByteArray(Charsets.UTF_8)
+                val pwdBytes = (command.password ?: "").toByteArray(Charsets.UTF_8)
+                prefix + ssidBytes + byteArrayOf(0x00) + pwdBytes
+            }
         }
     }
 }

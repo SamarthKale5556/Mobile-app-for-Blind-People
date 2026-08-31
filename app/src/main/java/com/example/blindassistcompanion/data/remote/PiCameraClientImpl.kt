@@ -8,14 +8,24 @@ import java.net.HttpURLConnection
 import java.net.URL
 import javax.inject.Inject
 
-class PiCameraClientImpl @Inject constructor() : PiCameraClient {
+class PiCameraClientImpl @Inject constructor(
+    private val networkRepository: com.example.blindassistcompanion.domain.repository.NetworkRepository
+) : PiCameraClient {
     
-    // Replace this IP with the actual IP address of the Raspberry Pi on your phone's hotspot
-    // You can find this using an app like Fing, or by running `hostname -I` on the Pi.
-    private val piCameraUrl = "http://10.178.164.7:5000/api/v1/camera/snapshot"
+    private fun getBaseUrl(): String {
+        val state = networkRepository.networkState.value
+        if (state is com.example.blindassistcompanion.domain.model.PiNetworkState.Ready) {
+            return state.baseUrl
+        }
+        if (state is com.example.blindassistcompanion.domain.model.PiNetworkState.WifiConnected) {
+            return "http://${state.ip}:${state.port}"
+        }
+        return "http://127.0.0.1:5000"
+    }
 
-    private val piStatusUrl = "http://10.178.164.7:5000/api/v1/status"
-    private val piAudioUrl = "http://10.178.164.7:5000/api/v1/camera/audio"
+    private val piCameraUrl get() = "${getBaseUrl()}/api/v1/camera/snapshot"
+    private val piStatusUrl get() = "${getBaseUrl()}/api/v1/status"
+    private val piAudioUrl get() = "${getBaseUrl()}/api/v1/camera/audio"
     
     private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
@@ -93,7 +103,7 @@ class PiCameraClientImpl @Inject constructor() : PiCameraClient {
 
     override suspend fun triggerAiRecording(): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            val url = URL("http://10.178.164.7:5000/api/v1/trigger/ai")
+            val url = URL("${getBaseUrl()}/api/v1/trigger/ai")
             val connection = url.openConnection() as HttpURLConnection
             connection.requestMethod = "POST"
             connection.connectTimeout = 3000
@@ -103,6 +113,42 @@ class PiCameraClientImpl @Inject constructor() : PiCameraClient {
                 Result.success(Unit)
             } else {
                 Result.failure(Exception("Failed to trigger AI recording"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun resumeBackgroundAi(): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val url = URL("${getBaseUrl()}/api/v1/resume")
+            val connection = url.openConnection() as HttpURLConnection
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 3000
+            connection.readTimeout = 3000
+
+            if (connection.responseCode == HttpURLConnection.HTTP_OK) {
+                Result.success(Unit)
+            } else {
+                Result.failure(Exception("Failed to resume background AI"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun pauseBackgroundAi(): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val url = URL("${getBaseUrl()}/api/v1/pause")
+            val connection = url.openConnection() as HttpURLConnection
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 3000
+            connection.readTimeout = 3000
+
+            if (connection.responseCode == HttpURLConnection.HTTP_OK) {
+                Result.success(Unit)
+            } else {
+                Result.failure(Exception("Failed to pause background AI"))
             }
         } catch (e: Exception) {
             Result.failure(e)

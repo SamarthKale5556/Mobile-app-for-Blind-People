@@ -1,4 +1,5 @@
 import os
+import sys
 import time
 import subprocess
 from flask import Flask, jsonify, send_file
@@ -162,6 +163,12 @@ def get_audio():
     return jsonify({"error": "No audio found"}), 404
 
 if __name__ == '__main__':
+    print("[SYSTEM] Starting BLE Peripheral Daemon...")
+    try:
+        subprocess.Popen([sys.executable, "ble_service.py"])
+    except Exception as e:
+        print(f"[WARNING] Could not start BLE peripheral: {e}")
+
     print("[SYSTEM] Starting Blind Assist Server on Port 5000...")
     # host='0.0.0.0' allows the Android phone to connect over the Hotspot
     app.run(host='0.0.0.0', port=5000, debug=False)

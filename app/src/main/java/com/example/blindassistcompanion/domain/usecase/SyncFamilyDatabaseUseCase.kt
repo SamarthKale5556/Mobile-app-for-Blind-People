@@ -11,15 +11,20 @@ import javax.inject.Inject
 
 class SyncFamilyDatabaseUseCase @Inject constructor(
     private val bleRepository: BleRepository,
-    private val hotspotRepository: HotspotRepository
+    private val hotspotRepository: HotspotRepository,
+    private val networkRepository: com.example.blindassistcompanion.domain.repository.NetworkRepository
 ) {
     suspend operator fun invoke(member: FamilyMember): Result<Unit> {
         return try {
-            // 1. Send START_WIFI via BLE
-            bleRepository.writeCommand(DeviceCommand.StartWifi)
-            
-            // 2. Connect to Pi SoftAP (MVP assumes static SSID/Pass or BLE exchange already handled)
-            hotspotRepository.connectToHotspot("BlindAssist_Pi", "blindassist123")
+            val wasReady = networkRepository.networkState.value is com.example.blindassistcompanion.domain.model.PiNetworkState.Ready
+
+            if (!wasReady) {
+                // 1. Send START_WIFI via BLE
+                bleRepository.writeCommand(DeviceCommand.StartWifi)
+                
+                // 2. Connect to Pi SoftAP (MVP assumes static SSID/Pass or BLE exchange already handled)
+                hotspotRepository.connectToHotspot("BlindAssist_Pi", "blindassist123")
+            }
             
             // 3. Serialize Embedding to JSON
             val embeddingArray = JSONArray()
@@ -36,9 +41,11 @@ class SyncFamilyDatabaseUseCase @Inject constructor(
             Log.d("Sync", "Posting to Pi: $jsonPayload")
             // In full implementation: piRestClient.syncEmbedding(jsonPayload)
             
-            // 5. Send STOP_WIFI via BLE
-            bleRepository.writeCommand(DeviceCommand.StopWifi)
-            hotspotRepository.disconnectFromHotspot()
+            if (!wasReady) {
+                // 5. Send STOP_WIFI via BLE
+                bleRepository.writeCommand(DeviceCommand.StopWifi)
+                hotspotRepository.disconnectFromHotspot()
+            }
             
             Result.success(Unit)
         } catch (e: Exception) {

@@ -26,6 +26,7 @@ import javax.inject.Inject
 
 data class DashboardUiState(
     val connectionState: ConnectionState = ConnectionState.Disconnected,
+    val networkState: com.example.blindassistcompanion.domain.model.PiNetworkState = com.example.blindassistcompanion.domain.model.PiNetworkState.Disconnected,
     val telemetry: PiTelemetry? = null,
     val isLoading: Boolean = true
 )
@@ -38,7 +39,8 @@ class DashboardViewModel @Inject constructor(
     private val describeSurroundingsUseCase: DescribeSurroundingsUseCase,
     private val runDemoUseCase: RunDemoUseCase,
     private val aiAssistantUseCase: AiAssistantUseCase,
-    private val piCameraClient: PiCameraClient
+    private val piCameraClient: PiCameraClient,
+    private val networkRepository: com.example.blindassistcompanion.domain.repository.NetworkRepository
 ) : ViewModel() {
 
     private val _sceneState = MutableStateFlow<SceneDescriptionState>(SceneDescriptionState.Idle)
@@ -76,12 +78,14 @@ class DashboardViewModel @Inject constructor(
     val uiState: StateFlow<DashboardUiState> = combine(
         observeConnectionStateUseCase(),
         observePiStatusUseCase(),
+        networkRepository.networkState,
         _demoActive
-    ) { connection, telemetry, isDemo ->
+    ) { connection, telemetry, netState, isDemo ->
         if (isDemo) {
             // Spoof connection for demo
             DashboardUiState(
                 connectionState = ConnectionState.Connected,
+                networkState = com.example.blindassistcompanion.domain.model.PiNetworkState.Ready("http://127.0.0.1:5000"),
                 telemetry = PiTelemetry(
                     batteryPercent = 100,
                     batteryVoltage = 12.0f,
@@ -102,8 +106,9 @@ class DashboardViewModel @Inject constructor(
         } else {
             DashboardUiState(
                 connectionState = connection,
+                networkState = netState,
                 telemetry = telemetry,
-                isLoading = connection is ConnectionState.Connecting || connection is ConnectionState.Scanning
+                isLoading = connection is ConnectionState.Connecting || connection is ConnectionState.Scanning || netState is com.example.blindassistcompanion.domain.model.PiNetworkState.WifiConnecting
             )
         }
     }.stateIn(
@@ -111,6 +116,18 @@ class DashboardViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = DashboardUiState()
     )
+
+    fun provisionWifi(ssid: String, password: String?) {
+        viewModelScope.launch {
+            networkRepository.provisionWifi(ssid, password)
+        }
+    }
+
+    fun setManualIp(ip: String, port: Int) {
+        viewModelScope.launch {
+            networkRepository.setManualIp(ip, port)
+        }
+    }
 
     fun sendCommand(command: DeviceCommand) {
         viewModelScope.launch {

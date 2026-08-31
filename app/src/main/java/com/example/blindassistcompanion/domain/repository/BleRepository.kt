@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 interface BleRepository {
     val connectionState: StateFlow<ConnectionState>
     val telemetryFlow: Flow<ByteArray>
+    val networkState: StateFlow<com.example.blindassistcompanion.domain.model.PiNetworkState>
 
     fun startScan(): Flow<BluetoothDevice>
     fun connect(macAddress: String)

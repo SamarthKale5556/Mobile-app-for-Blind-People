@@ -1,5 +1,8 @@
 package com.example.blindassistcompanion.presentation.faces
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -8,6 +11,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -51,16 +56,21 @@ fun AddFamilyScreen(
     val emergencyPriority by viewModel.emergencyPriority.collectAsState()
 
     Scaffold(
-        containerColor = Color(0xFF121212),
+        containerColor = Color(0xFF0B0B0F), // Consistent space black background
         topBar = {
             TopAppBar(
-                title = { Text("Add Family Member", color = Color.White) },
+                title = { 
+                    Column {
+                        Text("Add Family Member", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        Text("Enter contact & notification settings", color = Color(0xFF7E8494), fontSize = 12.sp)
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF121212))
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0B0B0F))
             )
         }
     ) { paddingValues ->
@@ -68,72 +78,89 @@ fun AddFamilyScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(16.dp)
+                .padding(horizontal = 24.dp, vertical = 8.dp)
         ) {
             Text(
                 text = "Enter details before scanning face.",
-                color = Color.Gray,
-                fontSize = 14.sp
+                color = Color(0xFF7E8494),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium
             )
             Spacer(modifier = Modifier.height(24.dp))
 
             OutlinedTextField(
                 value = name,
                 onValueChange = viewModel::updateName,
-                label = { Text("Full Name", color = Color.Gray) },
+                label = { Text("Full Name", color = Color(0xFF7E8494)) },
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
-                    focusedBorderColor = Color(0xFF3F51B5),
-                    unfocusedBorderColor = Color.DarkGray
-                )
+                    focusedBorderColor = Color(0xFF8E2DE2),
+                    unfocusedBorderColor = Color(0xFF2C2C3C),
+                    focusedContainerColor = Color(0xFF13131D),
+                    unfocusedContainerColor = Color(0xFF13131D)
+                ),
+                shape = RoundedCornerShape(14.dp)
             )
             Spacer(modifier = Modifier.height(16.dp))
 
             OutlinedTextField(
                 value = relationship,
                 onValueChange = viewModel::updateRelationship,
-                label = { Text("Relationship (e.g., Mother, Brother)", color = Color.Gray) },
+                label = { Text("Relationship (e.g., Mother, Brother)", color = Color(0xFF7E8494)) },
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
-                    focusedBorderColor = Color(0xFF3F51B5),
-                    unfocusedBorderColor = Color.DarkGray
-                )
+                    focusedBorderColor = Color(0xFF8E2DE2),
+                    unfocusedBorderColor = Color(0xFF2C2C3C),
+                    focusedContainerColor = Color(0xFF13131D),
+                    unfocusedContainerColor = Color(0xFF13131D)
+                ),
+                shape = RoundedCornerShape(14.dp)
             )
             Spacer(modifier = Modifier.height(16.dp))
 
             OutlinedTextField(
                 value = phoneNumber,
                 onValueChange = viewModel::updatePhoneNumber,
-                label = { Text("Phone Number (Required for SOS)", color = Color.Gray) },
+                label = { Text("Phone Number (Required for SOS)", color = Color(0xFF7E8494)) },
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
-                    focusedBorderColor = Color(0xFF3F51B5),
-                    unfocusedBorderColor = Color.DarkGray
-                )
+                    focusedBorderColor = Color(0xFF8E2DE2),
+                    unfocusedBorderColor = Color(0xFF2C2C3C),
+                    focusedContainerColor = Color(0xFF13131D),
+                    unfocusedContainerColor = Color(0xFF13131D)
+                ),
+                shape = RoundedCornerShape(14.dp)
             )
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(28.dp))
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, Color(0xFF1E1E2C), RoundedCornerShape(16.dp))
+                    .background(Color(0xFF13131D), RoundedCornerShape(16.dp))
+                    .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
-                    Text(text = "Emergency Priority", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text(text = "Will interrupt standard navigation alerts", color = Color.Gray, fontSize = 12.sp)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = "Emergency Priority", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(text = "Will interrupt standard voice navigation alerts", color = Color(0xFF7E8494), fontSize = 12.sp)
                 }
+                Spacer(modifier = Modifier.width(12.dp))
                 Switch(
                     checked = emergencyPriority,
                     onCheckedChange = viewModel::updateEmergencyPriority,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
-                        checkedTrackColor = Color(0xFFE57373)
+                        checkedTrackColor = Color(0xFF7E57C2),
+                        uncheckedThumbColor = Color(0xFF7E8494),
+                        uncheckedTrackColor = Color(0xFF2C2C3C)
                     )
                 )
             }
@@ -146,24 +173,34 @@ fun AddFamilyScreen(
                 if (isGranted) {
                     val sessionId = viewModel.generateSessionId()
                     onContinueToCamera(sessionId, name, relationship, phoneNumber, emergencyPriority)
-                } else {
-                    // Could show a snackbar or toast here in a real app
                 }
             }
 
-            Button(
-                onClick = {
-                    cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
-                },
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
-                enabled = name.isNotBlank() && relationship.isNotBlank() && phoneNumber.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3F51B5)),
-                shape = RoundedCornerShape(12.dp)
+                    .height(54.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        if (name.isNotBlank() && relationship.isNotBlank() && phoneNumber.isNotBlank()) {
+                            Brush.horizontalGradient(listOf(Color(0xFF8E2DE2), Color(0xFF4A00E0)))
+                        } else {
+                            Brush.horizontalGradient(listOf(Color(0xFF231A33), Color(0xFF181521)))
+                        }
+                    )
+                    .clickable(enabled = name.isNotBlank() && relationship.isNotBlank() && phoneNumber.isNotBlank()) {
+                        cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
+                    },
+                contentAlignment = Alignment.Center
             ) {
-                Text("Continue to Face Scan", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Continue to Face Scan",
+                    color = if (name.isNotBlank() && relationship.isNotBlank() && phoneNumber.isNotBlank()) Color.White else Color(0xFF7E8494),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }

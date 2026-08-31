@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.blindassistcompanion.domain.model.FamilyMember
 import com.example.blindassistcompanion.domain.repository.FamilyRepository
+import com.example.blindassistcompanion.domain.repository.PiCameraClient
 import com.example.blindassistcompanion.domain.repository.TtsRepository
 import com.google.android.gms.location.LocationServices
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,6 +25,7 @@ import javax.inject.Inject
 class SosViewModel @Inject constructor(
     private val familyRepository: FamilyRepository,
     private val ttsRepository: TtsRepository,
+    private val piCameraClient: PiCameraClient,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -81,6 +83,8 @@ class SosViewModel @Inject constructor(
                 _statusMessage.value = "Failed to send alerts: ${e.message}"
                 ttsRepository.speak("Failed to send emergency alerts. Please check your signal and permissions.")
                 _isSosTriggered.value = false
+            } finally {
+                piCameraClient.resumeBackgroundAi()
             }
         }
     }

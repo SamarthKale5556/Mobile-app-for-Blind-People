@@ -8,4 +8,5 @@ sealed class DeviceCommand {
     object RebootDevice : DeviceCommand()
     object ShutdownDevice : DeviceCommand()
     object TriggerSOS : DeviceCommand()
+    data class ProvisionWifi(val ssid: String, val password: String?) : DeviceCommand()
 }

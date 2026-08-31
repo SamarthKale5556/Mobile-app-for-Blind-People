@@ -12,6 +12,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.example.blindassistcompanion.presentation.dashboard.DashboardScreen
+import com.example.blindassistcompanion.presentation.device.DeviceStatusScreen
 import com.example.blindassistcompanion.presentation.faces.AddFamilyScreen
 import com.example.blindassistcompanion.presentation.faces.EnrollmentProgressScreen
 import com.example.blindassistcompanion.presentation.faces.EnrollmentProgressViewModel
@@ -30,12 +31,17 @@ fun MainNavigation() {
         entry<Main> {
           DashboardScreen(
               viewModel = hiltViewModel(),
-              onNavigateToDeviceStatus = { /* TODO */ },
+              onNavigateToDeviceStatus = { backStack.add(DeviceStatus) },
               onNavigateToSettings = { /* TODO */ },
               onNavigateToAssistant = { /* TODO */ },
               onNavigateToFaces = { backStack.add(Faces) },
               onNavigateToSos = { autoTrigger -> backStack.add(Sos(autoTrigger)) }
           )
+        }
+        entry<DeviceStatus> {
+            DeviceStatusScreen(
+                onNavigateBack = { backStack.removeLastOrNull() }
+            )
         }
         entry<Sos> { arg ->
             val viewModel: com.example.blindassistcompanion.presentation.sos.SosViewModel = hiltViewModel()
